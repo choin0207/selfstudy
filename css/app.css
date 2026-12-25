@@ -121,6 +121,9 @@ td{min-width:6em}
 .steps li.current,.current{border:2px solid var(--primary);font-weight:bold;border-radius:8px}
 .steps .look{display:block;color:var(--primary)}
 .prompt{font-size:1.25rem}
+/* the line written into index.html stays unseen while the app starts normally */
+.boot{visibility:hidden;animation:boot 0s 1.5s forwards}
+@keyframes boot{to{visibility:visible}}
 .frac{display:inline-grid;text-align:center;vertical-align:middle;line-height:1.35}
 .frac>*+*,.den{border-top:2px solid}
 .cells{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
