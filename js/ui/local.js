@@ -7,6 +7,8 @@ import {RULES as R} from '../core/rules.js'
 import {flat} from '../core/engine.js'
 import {me,adult,downloadCsv} from './records.js'
 import {hasChallenge,challengeRoute} from './challenge.js'
+import {listParts,unitStatus,firstDo} from '../core/units.js'
+import {outline} from '../../content/outline.js'
 
 const SHARED='紀錄只存在這台裝置。用這台裝置的人都看得到。'
 const STOPPED='建議先停一下，看範例，或換一個單元。想繼續也可以再選一次。'
@@ -88,8 +90,17 @@ export function localFlow({go,start,resume,S,reset,blocked}){
       return
     }
     page('pick','選單元',{back:up('pick/'+grade)})
-    main.append(p(grade+' 年級 '+subjects[subject]),...units.filter(u=>u.subject===subject)
-      .map(u=>big(u.title,state.units[u.id]||ctx.events.some(e=>e.kind==='challenge'&&e.payload.challenge_unit===u.id)?'做過':'還沒做過','unit',()=>go('from/'+u.id))))
+    main.append(p(grade+' 年級 '+subjects[subject]))
+    const {done,seen}=unitStatus(ctx.events)
+    const mark=id=>done.has(id)?'✓ 做過':seen.has(id)?'看過':'還沒做過'
+    const before=id=>firstDo(id,outline,catalog,done).map(x=>{const r=unitRow(x);return (r.grade===grade?'':r.grade+' 年級')+'「'+r.title.split('：')[0]+'」'}).join('、')
+    for(const {part,rows} of listParts(units.filter(u=>u.subject===subject),outline)){
+      if(part)main.append(title(part))
+      for(const u of rows){
+        main.append(big(u.title,mark(u.id),'unit',()=>go('from/'+u.id)))
+        if(before(u.id))main.append(el('small',{class:'first-do'},'先做：'+before(u.id)))
+      }
+    }
   }
 
   async function from(ctx,id){

@@ -5,6 +5,8 @@
 //     spec: an item's `answer`. type 'cond' is compared here, every other type by answer.js check().
 //     raw: cond = one string per blank (fraction blank 'n/d' or 'w n/d'); other types as answer.js takes them.
 //     codes: correct, wrong, not_reduced, count, empty, parse, not_int, unit_mismatch, zero_denominator.
+//     fill: a cell that is a plain number on both sides compares by value (5 = 5.0 = 5.00); `exact:true` on the spec or
+//     on one blank asks for the same text.
 //     status 'invalid' is not an attempt. unmet = ids of the rules that do not hold (cond only, [] when correct).
 // checkCond(spec, raw) -> the same, for spec.type 'cond' {blanks:[{id,kind,unit?}], rules:[{id,test}]}.
 // Content fields read by dev/check_challenge.mjs, not by this file: domain_reason (why nothing outside `domain`
@@ -66,7 +68,21 @@ export function checkCond(spec,raw){
   }
 }
 export const countOf=spec=>spec.blanks?.every(b=>b.kind==='int')&&Number.isInteger(spec.solutions)?spec.solutions:null
-export const checkAnswer=(spec,raw)=>spec.type==='cond'?checkCond(spec,raw):check(spec,raw)
+const NUMBER=/^-?\d+(\.\d+)?$/
+// One fill cell as it is compared. Input: text, the spec and its blank
+function cellText(x,spec,b){
+  const s=normalize(x,spec)
+  return !(spec.exact||b.exact)&&NUMBER.test(s)?toText(parse(s)):s
+}
+const blanksOf=spec=>spec.blanks??[spec]
+function checkFill(spec,raw){
+  const result=check(spec,raw)
+  if(result.status!=='ok'||result.correct)return result
+  const cells=[raw].flat()
+  const correct=blanksOf(spec).every((b,i)=>[b.value,...b.accept??[]].some(v=>cellText(v,spec,b)===cellText(cells[i],spec,b)))
+  return correct?{...result,correct,code:'correct'}:result
+}
+export const checkAnswer=(spec,raw)=>spec.type==='cond'?checkCond(spec,raw):spec.type==='fill'?checkFill(spec,raw):check(spec,raw)
 export function answerKey(spec,raw){
   try{
     if(spec.type==='cond'){
@@ -75,7 +91,7 @@ export function answerKey(spec,raw){
     }
     if(spec.type==='multi')return [...raw].sort((a,b)=>a-b).join(',')
     if(spec.type==='order')return raw.join(',')
-    if(spec.type==='fill')return [raw].flat().map(x=>normalize(x,spec)).join('\u0001')
+    if(spec.type==='fill')return [raw].flat().map((x,i)=>cellText(x,spec,blanksOf(spec)[i]??{})).join('\u0001')
     if(spec.type==='choice')return String(raw)
     const s=normalize(raw,spec)
     // 2/4 and 1/2 are different answers when the question asks for lowest terms

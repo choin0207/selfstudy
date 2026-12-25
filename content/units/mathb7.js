@@ -402,3 +402,6 @@ X(3, rng => {
       R(0, '差是正數，表示什麼？', ['小安的分數比小美高', '小安的分數是正數', '兩個人的分數都是負的'], '「小安 − 小美」是正數，表示小安的分數比較大，也就是小安領先。'))]] }
 })
 export const unit = U
+// reviewed false positives of dev/lint_content.mjs
+const lintOk={"mathb7.s1.d2.b": {"M5": "海拔和深度可以是負數"}, "mathb7.s2.d2.b": {"M5": "海拔和深度可以是負數"}}
+for(const x of [...unit.templates,...unit.bank,...unit.mix_sets,...unit.concept])if(lintOk[x.id])x.lint_ok=lintOk[x.id]

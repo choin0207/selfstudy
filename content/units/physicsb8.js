@@ -471,3 +471,6 @@ M(3, [1, 2], rng => {
 export const unit = { id, subject: 'physics', grade: 8, title: '測量與密度', task_line: '讀出測量值並估計一位，再用質量和體積算出密度。',
   codes: ['Ea-Ⅳ-1', 'Ea-Ⅳ-2', 'Ea-Ⅳ-3'].map(code => ({ code, note: '' })), grade_note: '年級為本專案安排',
   skills, concept, templates, bank, passages: [], mix_sets }
+// reviewed false positives of dev/lint_content.mjs
+const lintOk={"physicsb8.c2": {"M3": "有效數字：4.30 cm 和 4.3 cm 意思不同"}}
+for(const x of [...unit.templates,...unit.bank,...unit.mix_sets,...unit.concept])if(lintOk[x.id])x.lint_ok=lintOk[x.id]

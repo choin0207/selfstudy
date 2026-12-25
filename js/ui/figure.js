@@ -7,7 +7,10 @@
 //     y points up; sides[i] labels the edge from point i to the next; a line belongs to lines[].shape, else to the first
 //     shape containing its middle. All shapes share one scale and stand side by side.
 //   tree [label, child, child, ...] where a child is a label or another such array
+// sector, grid, solid, net and the polygon marks (angles, ticks, parallel, dashed, right): see L6_figures.md
 import {el,stack,p,note,table} from './dom.js'
+import {figureProblems,SHAPE_TYPES} from '../core/figures.js'
+import {shapeDrawers} from './shapes.js'
 const W=343
 function canvas(height,alt){
   const node=mk('svg',{viewBox:'0 0 '+W+' '+height,width:'100%',role:'img','aria-label':alt,style:'max-width:480px;max-height:'+Math.max(240,height)+'px'})
@@ -118,6 +121,7 @@ const draw={
     return c.node
   }
 }
+Object.assign(draw,shapeDrawers({canvas,mk,W}))
 // Line chart (connected points) or coordinate plane (square units). Values are written only with figure.showValues.
 function plane(data,alt,connect,f={}){
   const xs=data.map(d=>+d[0]),ys=data.map(d=>+d[1])
@@ -171,6 +175,46 @@ function crosses([ax,ay],[bx,by],[l,t,r,b]){
   }
   return from<=to
 }
+const unit=([x,y])=>{const n=Math.hypot(x,y)||1;return [x/n,y/n]}
+// Marks are short line pieces (arcs included), so labels can keep clear of them too. Positions in screen px.
+function sideMarks(a,b,ticks,arrows){
+  const [ux,uy]=unit([b[0]-a[0],b[1]-a[1]]),out=[]
+  const at=(share,along,across)=>[a[0]+(b[0]-a[0])*share+ux*along-uy*across,a[1]+(b[1]-a[1])*share+uy*along+ux*across]
+  const tickAt=arrows?.34:.5
+  for(let i=0;i<ticks;i++){const s=(i-(ticks-1)/2)*5;out.push([at(tickAt,s,-6),at(tickAt,s,6)])}
+  // arrows of parallel sides point the same way whatever the order of the vertices
+  const way=ux>1e-9||Math.abs(ux)<=1e-9&&uy<0?1:-1
+  for(let i=0;i<arrows;i++){
+    const s=(i-(arrows-1)/2)*7,share=ticks?.66:.5
+    out.push([at(share,s-way*4,-6),at(share,s+way*2,0)],[at(share,s+way*2,0),at(share,s-way*4,6)])
+  }
+  return out
+}
+// Right-angle square at `at`, one side along `u`, the other turned toward `centre`
+function square(at,u,centre,size=11){
+  let v=[-u[1],u[0]]
+  if((centre[0]-at[0])*v[0]+(centre[1]-at[1])*v[1]<0)v=[u[1],-u[0]]
+  const p=[at[0]+u[0]*size,at[1]+u[1]*size],q=[p[0]+v[0]*size,p[1]+v[1]*size],r=[at[0]+v[0]*size,at[1]+v[1]*size]
+  return [[p,q],[q,r]]
+}
+// Arc (or right-angle square) of the inside angle at one vertex
+function angleMark(points,{at:i,right,arcs=1}){
+  const at=points[i],n=points.length,sides=[points[(i+n-1)%n],points[(i+1)%n]]
+  const [u,v]=sides.map(p=>unit([p[0]-at[0],p[1]-at[1]]))
+  const from=Math.atan2(u[1],u[0]),turn=(Math.atan2(v[1],v[0])-from+4*Math.PI)%(2*Math.PI)
+  const inner=sweep=>inside([at[0]+3*Math.cos(from+sweep/2),at[1]+3*Math.sin(from+sweep/2)],points)
+  const sweep=inner(turn)?turn:turn-2*Math.PI,middle=from+sweep/2,toward=[Math.cos(middle),Math.sin(middle)]
+  if(right){
+    const p=[at[0]+u[0]*12,at[1]+u[1]*12],q=[p[0]+v[0]*12,p[1]+v[1]*12],r=[at[0]+v[0]*12,at[1]+v[1]*12]
+    return {at,toward,radius:12,marks:[[p,q],[q,r]]}
+  }
+  const radius=Math.min(20,.4*Math.min(...sides.map(p=>Math.hypot(p[0]-at[0],p[1]-at[1])))),marks=[]
+  for(let k=0;k<arcs;k++){
+    const r=radius-k*4,steps=12,dots=Array.from({length:steps+1},(_,j)=>[at[0]+r*Math.cos(from+sweep*j/steps),at[1]+r*Math.sin(from+sweep*j/steps)])
+    for(let j=0;j<steps;j++)marks.push([dots[j],dots[j+1]])
+  }
+  return {at,toward,radius,marks}
+}
 // Screen positions of everything for one scale: segments, label boxes (placed greedily clear of lines and each other)
 function layout({shapes,lines=[]},scale){
   const owner=l=>{
@@ -182,7 +226,7 @@ function layout({shapes,lines=[]},scale){
   const all=g=>[...g.points,...g.lines.flatMap(l=>[l.from,l.to])]
   const tall=Math.max(...groups.map(g=>Math.max(...all(g).map(p=>p[1]))-Math.min(...all(g).map(p=>p[1]))))*scale
   let left=0
-  const segments=[],edges=[],cuts=[],corners=[]
+  const segments=[],edges=[],cuts=[],corners=[],dashed=new Set(),marks=[],angles=[]
   for(const g of groups){
     const xs=all(g).map(p=>p[0]),ys=all(g).map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),at=left
     const screen=([x,y])=>[at+(x-x0)*scale,tall-(y-y0)*scale]
@@ -191,10 +235,18 @@ function layout({shapes,lines=[]},scale){
       const b=points[(i+1)%points.length]
       segments.push([a,b]);edges.push({a,b,points,text:g.sides?.[i]})
       corners.push({at:a,text:g.points[i][2],points,around:[points.at(i-1),b]})
+      marks.push(...sideMarks(a,b,g.ticks?.[i]??0,g.parallel?.[i]??0))
     })
+    for(const angle of g.angles??[]){
+      const found=angleMark(points,angle)
+      if(found){marks.push(...found.marks);angles.push({text:angle.label,...found})}
+    }
     for(const l of g.lines){
       const a=screen(l.from),b=screen(l.to)
-      segments.push([a,b]);cuts.push({a,b,points,text:l.label})
+      const piece=[a,b]
+      segments.push(piece);cuts.push({a,b,points,text:l.label})
+      if(l.dashed)dashed.add(piece)
+      if(l.right)marks.push(...square(b,unit([a[0]-b[0],a[1]-b[1]]),centre))
       for(const [end,name] of [[a,l.from[2]],[b,l.to[2]]])corners.push({at:end,text:name,points,around:null,centre})
     }
     left+=(Math.max(...xs)-x0)*scale+GAP
@@ -209,7 +261,7 @@ function layout({shapes,lines=[]},scale){
   // true when one segment lies along the other (a piece of an edge and the whole edge), so they never compete for a label
   const along=(s,t)=>s.every(e=>reach(e,t[0],t[1])<.75)||t.every(e=>reach(e,s[0],s[1])<.75)
   // own: the segment a length label belongs to; the label must end up nearer to it than to any other line
-  function place(text,candidates,own){
+  function place(text,candidates,own,vertex){
     if(text==null||text==='')return
     // box of the drawn text at font-size 14: capitals are wider than digits; the line box is 18 high
     const w=Array.from(String(text)).reduce((n,c)=>n+(c.charCodeAt(0)>255?14:/[A-Z]/.test(c)?12:8.5),0),h=18
@@ -218,15 +270,17 @@ function layout({shapes,lines=[]},scale){
       const [x,y]=spot(w,h),box=[x-w/2,y-h/2,x+w/2,y+h/2]
       const mine=own?reach([x,y],own[0],own[1]):0
       const cost=10*placed.filter(o=>box[0]<o.box[2]+2&&box[2]>o.box[0]-2&&box[1]<o.box[3]+1&&box[3]>o.box[1]-1).length+
-        3*segments.filter(([a,b])=>crosses(a,b,box)).length+
-        (own&&segments.some(s=>!along(own,s)&&reach([x,y],s[0],s[1])<=mine+2)?6:0)
+        3*segments.filter(([a,b])=>crosses(a,b,box)).length+2*marks.filter(([a,b])=>crosses(a,b,box)).length+
+        (own&&segments.some(s=>!along(own,s)&&reach([x,y],s[0],s[1])<=mine+2)?6:0)+
+        // an angle size must stay nearer to its own corner than to any other, or it reads as the other angle
+        (vertex&&corners.some(c=>c.around&&Math.hypot(c.at[0]-vertex[0],c.at[1]-vertex[1])>1&&
+          Math.hypot(x-c.at[0],y-c.at[1])<Math.hypot(x-vertex[0],y-vertex[1])+4)?20:0)
       if(!best||cost<best.cost)best={text,x,y,box,cost}
       if(!cost)break
     }
     if(best.cost)clashes++
     placed.push(best)
   }
-  const unit=([x,y])=>{const n=Math.hypot(x,y)||1;return [x/n,y/n]}
   // name of a point: just off the point, on the outer side
   function name(c){
     let [dx,dy]=c.around?unit(c.around.map(n=>unit([c.at[0]-n[0],c.at[1]-n[1]])).reduce((a,b)=>[a[0]+b[0],a[1]+b[1]])):
@@ -247,16 +301,21 @@ function layout({shapes,lines=[]},scale){
       return [a[0]+(b[0]-a[0])*t+nx*d,a[1]+(b[1]-a[1])*t+ny*d]
     }))),[a,b])
   }
-  // order: vertex names, lengths, then names of line ends (D, E), so a length keeps the spot next to its own segment
+  // order: angle sizes (they belong inside their corner), vertex names, lengths, then names of line ends (D, E), so a
+  // length keeps the spot next to its own segment
+  for(const a of angles)place(a.text,[10,18,28,40,3,-6].flatMap(d=>[0,20,-20,40,-40].map(deg=>()=>{
+    const r=deg*Math.PI/180,[dx,dy]=a.toward
+    return [a.at[0]+(a.radius+d)*(dx*Math.cos(r)-dy*Math.sin(r)),a.at[1]+(a.radius+d)*(dx*Math.sin(r)+dy*Math.cos(r))]
+  })),null,a.at)
   corners.filter(c=>c.around).forEach(name)
   edges.forEach(e=>beside(e,[1]))
   // a labelled piece of an outer edge (AD on AB) is labelled outside the shape only; a line inside may use either side
   const outer=e=>e.points.some((p,i)=>along([e.a,e.b],[p,e.points[(i+1)%e.points.length]]))
   cuts.forEach(e=>beside(e,outer(e)?[1]:[-1,1]))
   corners.filter(c=>!c.around).forEach(name)
-  const xs=[...segments.flat().map(p=>p[0]),...placed.flatMap(l=>[l.box[0],l.box[2]])]
-  const ys=[...segments.flat().map(p=>p[1]),...placed.flatMap(l=>[l.box[1],l.box[3]])]
-  return {segments,labels:placed,clashes,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)}
+  const xs=[...segments.flat().map(p=>p[0]),...marks.flat().map(p=>p[0]),...placed.flatMap(l=>[l.box[0],l.box[2]])]
+  const ys=[...segments.flat().map(p=>p[1]),...marks.flat().map(p=>p[1]),...placed.flatMap(l=>[l.box[1],l.box[3]])]
+  return {segments,dashed,marks,labels:placed,clashes,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)}
 }
 function polygon(data,alt){
   const span=k=>data.shapes.map(s=>Math.max(...s.points.map(p=>p[k]))-Math.min(...s.points.map(p=>p[k])))
@@ -265,7 +324,12 @@ function polygon(data,alt){
   for(let n=0;n<20&&view.maxX-view.minX>W-8;n++)view=layout(data,scale*=.93)
   const height=view.maxY-view.minY+8,c=canvas(height,alt)
   c.node.setAttribute('viewBox',[(view.minX+view.maxX-W)/2,view.minY-4,W,height].join(' '))
-  for(const [a,b] of view.segments)c.line(a[0],a[1],b[0],b[1])
+  for(const piece of view.segments){
+    const [a,b]=piece
+    c.line(a[0],a[1],b[0],b[1])
+    if(view.dashed.has(piece))c.node.lastChild.setAttribute('stroke-dasharray','6 5')
+  }
+  for(const [a,b] of view.marks)c.line(a[0],a[1],b[0],b[1],'text',1.5)
   for(const l of view.labels)c.text(l.x,l.y+5,l.text)
   c.node.dataset.clashes=view.clashes
   return c.node
@@ -276,6 +340,8 @@ export function diagram(f){
   if(!f)return node
   if(f.type==='polygon'){
     if(validPolygon(f.data))node.append(polygon(f.data,f.alt),note('圖形依比例畫'))
+  }else if(SHAPE_TYPES.includes(f.type)){
+    if(!figureProblems(f).length)node.append(draw[f.type](f.data,f.alt))
   }else if(Array.isArray(f.data)&&f.data.length){
     if(f.type==='table'){
       const [head,...rows]=f.data

@@ -167,3 +167,5 @@ button:disabled{color:var(--text-2);background:var(--surface-2);border-style:das
 }
 @media(max-height:499px){header,footer{position:static}}
 @media(prefers-reduced-motion: reduce){*{transition-duration:0s}}
+
+.first-do{display:block;margin:-4px 0 4px;padding:0 16px}

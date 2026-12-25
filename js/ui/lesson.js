@@ -1,5 +1,5 @@
 import {main,foot,el,box,stack,row,p,note,msg,title,btn,primary,modal,close,stages,actions,rich,wide,lockTaps} from './dom.js'
-import {editor,qtype} from './inputs.js'
+import {editor,qtype,signedId} from './inputs.js'
 import {diagram,passageBody} from './figure.js'
 import {beep} from './entry.js'
 import {parse,eq} from '../core/frac.js'
@@ -201,7 +201,7 @@ export async function question(ctx){
     if(see){see.hidden=reading.open;reading.addEventListener('toggle',()=>{see.hidden=reading.open})}
     left.append(box('ask',p(current.ask?rich(current.ask):'寫出這一題的答案。'),see))
   }
-  const form=editor(spec,d.input,v=>write({input:v}))
+  const form=editor(spec,d.input,v=>write({input:v}),signedId(i.skill))
   left.append(form.root)
   main.dataset.qtype=qtype(spec)
   let mode=last?.mode||(reason?'reason':done?'correct':'answering')

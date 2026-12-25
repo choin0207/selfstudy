@@ -402,3 +402,6 @@ export const unit = {
   ],
   templates: [], passages: [], bank, mix_sets
 };
+// reviewed false positives of dev/lint_content.mjs
+const lintOk={"science6.b15": {"M5": "「0 分鐘」是開始的時間點"}, "science6.b16": {"M5": "「0 分鐘」是開始的時間點"}}
+for(const x of [...unit.templates,...unit.bank,...unit.mix_sets,...unit.concept])if(lintOk[x.id])x.lint_ok=lintOk[x.id]

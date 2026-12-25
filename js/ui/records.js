@@ -55,6 +55,8 @@ export async function readableAnswer(e,list=false){
   if(e.kind==='session'&&e.chosen_support!=null)return chosen(e)
   if(e.kind==='challenge')return e.answer_given??''
   if(e.kind!=='attempt'||e.raw_answer==null)return raw
+  // "2 1/2" from the three cells reads as a mixed number only with 又
+  if(/^-?\d+ \d+\/\d+$/.test(raw))return (e.support===0?'理由題：':'')+raw.replace(' ',' 又 ')
   // at full support the student answers the reason question, not the question shown: say so
   return (e.support===0?'理由題：':'')+await optionText(e,raw,list)
 }

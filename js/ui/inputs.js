@@ -1,6 +1,13 @@
 import {el,box,stack,row,p,btn,option,field,invalid,status,rich} from './dom.js'
 import {check} from '../core/answer.js'
 
+// Phone number pads have no minus key. Every number cell of grade 7 to 9 maths gets a sign button, whatever the answer is,
+// so the button never hints at the sign. Input: any id that starts with the unit id.
+export const signedId=id=>/^math[a-z]?[789](\.|$)/.test(id)
+export function flipSign(input,update){
+  input.value=input.value.startsWith('-')?input.value.slice(1):'-'+input.value
+  update(input.value);input.focus()
+}
 export const qtype=s=>({int:'number',decimal:'number',choice:'single'})[s.type]||s.type
 // Instruction for fill blanks: says the writing system and whether one word is enough, never the answer itself
 export function fillHint(blanks){
@@ -10,7 +17,7 @@ export function fillHint(blanks){
   const kind=values.every(v=>/\p{Script=Han}/u.test(v))?'中文':values.every(v=>/^[\d\s.,:/+-]+$/.test(v))?'數字':'答案'
   return (n>1?n+' 格都':'')+'填入'+kind+'。'
 }
-export function editor(spec,initial,save){
+export function editor(spec,initial,save,signed=false){
   const type=qtype(spec),root=stack(),order=spec.option_order||spec.options?.map((_,i)=>i)
   root.dataset.qtype=type
   let raw=initial,controls=[],target=0
@@ -24,20 +31,30 @@ export function editor(spec,initial,save){
   if(type==='number'){
     const line=row()
     const num=cell('答案',raw,'200px',{inputmode:'decimal'},update)
-    if(spec.allow_negative)line.append(btn('正負號','sign',()=>{
-      const input=controls[0]
-      input.value=input.value.startsWith('-')?input.value.slice(1):'-'+input.value
-      update(input.value);input.focus()
-    }))
+    if(spec.allow_negative||signed)line.append(btn('正負號','sign',()=>flipSign(controls[0],update)))
     line.append(num,spec.unit||'');root.append(p('寫數字，不用寫單位。'),line)
   }else if(type==='fraction'){
-    const [a='',d='']=String(raw??'').split('/')
-    const parts=a.split(' '),v=[parts.length>1?parts[0]:'',parts.at(-1),d]
-    const part=(label,i)=>cell(label,v[i],'96px',{inputmode:'numeric'},x=>{
-      v[i]=x;update((v[0]?v[0]+' ':'')+v[1]+'/'+v[2])
+    // v = [whole or decimal, numerator, denominator]; the first cell exists only with spec.mixed
+    const text=String(raw??''),m=/^(?:([^ /]+) )?([^ /]*)\/(.*)$/.exec(text)
+    const v=m?[m[1]??'',m[2],m[3]]:spec.mixed?[text,'','']:['',text,'']
+    // the sign always sits in the first cell when there is one, so a whole number can still be added later
+    if(spec.mixed&&!v[0]&&v[1].startsWith('-')){v[0]='-';v[1]=v[1].slice(1)}
+    // a lone minus in the first cell belongs to the whole fraction: "-", 1, 2 is -1/2
+    const join=()=>spec.mixed&&!v[1]&&!v[2]?v[0]:(/^[-−－]$/.test(v[0])?'-':v[0]?v[0]+' ':'')+v[1]+'/'+v[2]
+    const part=(label,i,mode='numeric')=>cell(label,v[i],'96px',{inputmode:mode},x=>{v[i]=x;update(join())})
+    const whole=spec.mixed&&part('整數或小數',0,'decimal')
+    const fraction=stack(part('分子',1),box('den',part('分母',2)))
+    // phone number pads have no minus key; the button is always there, so it never hints at the sign
+    const sign=(spec.mixed||signed)&&btn('正負號','sign',()=>{
+      const i=spec.mixed?0:1,input=controls[0]
+      if(spec.mixed&&/^[-−－]/.test(v[1]))v[1]=controls[1].value=v[1].slice(1)
+      else v[i]=input.value=input.value.startsWith('-')?input.value.slice(1):'-'+input.value
+      update(join());input.focus()
     })
-    root.append(p('寫分子和分母。'+(spec.form==='reduced'?'寫成最簡分數。':'')),
-      row(spec.mixed&&part('整數',0),stack(part('分子',1),box('den',part('分母',2))),spec.unit))
+    if(sign)sign.setAttribute('aria-label','正負號，改變整個答案的正負')
+    const reduced=spec.form==='reduced'?'寫成最簡分數。':''
+    root.append(p(spec.mixed?'整數或小數寫在第一格。分數寫分子和分母。帶分數三格都寫。'+reduced:'寫分子和分母。'+reduced),
+      row(sign,whole,fraction,spec.unit))
   }else if(type==='single'||type==='multi'){
     const multi=type==='multi'
     if(multi)raw=raw||[]
@@ -96,8 +113,11 @@ export function editor(spec,initial,save){
   function validate(){
     const result=check(spec,raw)
     let text=''
-    if(type==='fraction'&&(!raw||raw.endsWith('/')||/(^| )\//.test(raw))){
+    const slash=type==='fraction'&&String(raw??'').includes('/')
+    if(type==='fraction'&&(slash?raw.endsWith('/')||/(^| )\//.test(raw):!spec.mixed)){
       text='分子和分母都要寫。';target=raw?.endsWith('/')?controls.length-1:controls.length-2
+    }else if(slash&&spec.mixed&&raw.includes(' ')&&!/^[-−－]?[0-9０-９]+ /.test(raw)){
+      text='有寫分子和分母時，第一格只能寫整數。';target=0
     }else if(result.status==='invalid'){
       if(type==='single')text='請先選 1 個答案。'
       else if(type==='multi'){

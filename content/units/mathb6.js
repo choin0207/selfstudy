@@ -1,3 +1,4 @@
+import {withMixed} from '../../js/core/mixed.js'
 // Shared authoring helpers. Each unit file carries its own copy so it stays self-contained.
 const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a)
 const lcm = (a, b) => a * b / gcd(a, b)
@@ -387,3 +388,5 @@ X(3, rng => {
     [2, share]] }
 })
 export const unit = U
+// these questions accept a whole number, a decimal or a mixed number: show the extra cell
+withMixed(unit,['mathb6.s1.d2.a', 'mathb6.s1.d2.b', 'mathb6.s1.d3.a', 'mathb6.s1.d3.b', 'mathb6.s2.d2.a', 'mathb6.s2.d2.b', 'mathb6.s2.d3.a', 'mathb6.s2.d3.b', 'mathb6.m1#1', 'mathb6.m1#2', 'mathb6.m1#3', 'mathb6.m2#0', 'mathb6.m2#1', 'mathb6.m2#2', 'mathb6.m3#1', 'mathb6.m3#2', 'mathb6.m3#3'])

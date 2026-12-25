@@ -4,7 +4,7 @@ import {main,el,box,stack,row,p,note,msg,title,btn,big,primary,field,invalid,act
 import {loadUnit} from '../../content/catalog.js'
 import {challenges} from '../../content/challenges/index.js'
 import {skillName,unitRow,date} from './course.js'
-import {editor} from './inputs.js'
+import {editor,signedId,flipSign} from './inputs.js'
 import {diagram} from './figure.js'
 import {progress,canReveal,checkAnswer,answerKey,answerText,countOf,HINTS} from '../core/challenge.js'
 import {matches} from '../core/item.js'
@@ -45,7 +45,7 @@ function arranged(item){
   return {...spec,option_order:order}
 }
 // One labelled box per blank; a fraction blank has numerator and denominator boxes
-function condEditor(spec,initial,save){
+function condEditor(spec,initial,save,signed){
   const raw=spec.blanks.map((_,i)=>initial?.[i]??''),root=box('cells'),inputs=[]
   root.dataset.qtype='cond'
   spec.blanks.forEach((b,i)=>{
@@ -58,7 +58,12 @@ function condEditor(spec,initial,save){
       const [n='',d='']=raw[i].split('/')
       const part=[n,d],put=(k,v)=>{part[k]=v;raw[i]=part[0]||part[1]?part[0]+'/'+part[1]:''}
       root.append(box('cell',p(b.label),input('分子',part[0],'numeric',v=>put(0,v)),box('den',input('分母',part[1],'numeric',v=>put(1,v))),b.unit))
-    }else root.append(box('cell',input(b.label,raw[i],b.kind==='int'?'numeric':'decimal',v=>{raw[i]=v}),b.unit))
+    }else{
+      const set=v=>{raw[i]=v},cell=input(b.label,raw[i],b.kind==='int'?'numeric':'decimal',set),control=inputs.at(-1)
+      const sign=signed&&btn('正負號','sign',()=>flipSign(control,v=>{set(v);save([...raw])}))
+      if(sign)sign.setAttribute('aria-label',b.label+'：正負號')
+      root.append(box('cell',cell,sign,b.unit))
+    }
   })
   return {root,read:()=>[...raw],fail(code){
     const bad=code==='empty'?inputs.find(x=>!x.value.trim()):null
@@ -165,7 +170,7 @@ async function question(ctx,c,set,n,u,flow){
   const save=value=>{S.saveChallengeInput(item.id,item.version,value).catch(()=>{})}
   // a multi or order editor changes its array in place: give it its own copy
   const initial=saved===undefined?undefined:structuredClone(saved)
-  const form=spec.type==='cond'?condEditor(spec,initial,save):labelled(editor(spec,initial,save),spec)
+  const form=spec.type==='cond'?condEditor(spec,initial,save,signedId(item.id)):labelled(editor(spec,initial,save,signedId(item.id)),spec)
   const solved=r.state==='solved',open=spec.type==='cond'&&spec.solutions!==1,count=spec.type==='cond'?countOf(spec):null
   if(solved&&!open)form.root.inert=true
   main.append(form.root)
@@ -224,7 +229,8 @@ async function question(ctx,c,set,n,u,flow){
     const key=answerKey(spec,value)
     if(r.answers.some(a=>a.key===key))return again({kind:'same'})
     // a cond error names one particular set of cells; other types compare as answer.js does
-    const hit=!result.correct&&(item.errors??[]).find(e=>spec.type==='cond'?answerKey(spec,e.match)===key:matches(spec,e.match,value))
+    const hit=!result.correct&&(item.errors??[]).find(e=>spec.type==='cond'?answerKey(spec,e.match)===key:
+      spec.type==='fill'?answerKey(spec,[e.match].flat())===key:matches(spec,e.match,value))
     await act('answer',{raw_answer:value,answer_given:answerText(spec,value),correct:result.correct,try_no:r.tries+1,
         unmet:result.unmet??[],error_type:hit?hit.type:result.correct?undefined:'unclassified'},
       ()=>again(result.correct?{kind:'right'}:{kind:'wrong',unmet:result.unmet??[],message:hit?hit.message:undefined}))
