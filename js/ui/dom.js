@@ -1,3 +1,7 @@
+// `inert` needs iOS 15.5: without it, disabling the controls inside keeps them from being used
+if(!('inert' in HTMLElement.prototype))Object.defineProperty(HTMLElement.prototype,'inert',{configurable:true,
+  get(){return this.hasAttribute('inert')},
+  set(on){this.toggleAttribute('inert',on);for(const n of this.querySelectorAll('input,button,select,textarea'))n.disabled=on}})
 export const $=q=>document.querySelector(q), main=$('main'), foot=$('footer'), sync=$('#sync')
 export function el(tag,attrs={},...children){
   const node=document.createElement(tag)

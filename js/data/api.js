@@ -1,11 +1,18 @@
 import {CONFIG} from '../../config.js'
 import {setServerTime} from './clock.js'
+// AbortSignal.timeout needs iOS 16
+function deadline(ms){
+  if(AbortSignal.timeout)return AbortSignal.timeout(ms)
+  const control=new AbortController()
+  setTimeout(()=>control.abort(),ms)
+  return control.signal
+}
 async function request(path,args,jwt,auth=false){
   if(globalThis.navigator?.onLine===false)return {ok:false,error:'offline'}
   try{
     const headers={apikey:CONFIG.publishableKey,'Content-Type':'application/json'}
     if(jwt)headers.Authorization='Bearer '+jwt
-    const res=await fetch(CONFIG.url+path,{method:'POST',headers,body:JSON.stringify(args),signal:AbortSignal.timeout(15000)})
+    const res=await fetch(CONFIG.url+path,{method:'POST',headers,body:JSON.stringify(args),signal:deadline(15000)})
     if(res.status===401&&jwt)return {ok:false,error:'bad_token'}
     if(auth&&res.status===400)return {ok:false,error:'bad_credentials'}
     if(res.status===400)return {ok:false,error:'bad_request',code:(await res.json().catch(()=>null))?.code}

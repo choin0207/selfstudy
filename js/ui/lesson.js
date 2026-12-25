@@ -21,8 +21,14 @@ export function states(text,value){
   const t=String(text),x=String(value).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
   if(!/^-?[\d./]+$/.test(value))return t.includes(String(value))
   // an equation states its numbers, numerators and denominators included; without "=" an operand is not a result
-  const operand=/[=＝]/.test(t)?['','']:['(?<![+−×÷-]\\s*)','(?!\\s*[+−×÷-])']
-  return new RegExp('(?<![\\d.])'+operand[0]+x+'(?![\\d.])'+operand[1]).test(t)
+  const operand=!/[=＝]/.test(t)
+  // what stands before a match is checked by hand: lookbehind needs iOS 16.4
+  const find=new RegExp(x+'(?![\\d.])'+(operand?'(?!\\s*[+−×÷-])':''),'g')
+  for(let m;(m=find.exec(t));find.lastIndex=m.index+1){
+    const before=t.slice(0,m.index)
+    if(!/[\d.]$/.test(before)&&!(operand&&/[+−×÷-]\s*$/.test(before)))return true
+  }
+  return false
 }
 // True when an equation in the text already gives the same fraction unreduced (only if the blank accepts that form)
 const sameFraction=(text,blank)=>blank.form!=='reduced'&&/^-?\d+\/\d+$/.test(blank.value)&&

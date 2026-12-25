@@ -8,7 +8,8 @@ const memoryNames=new Map()
 const gone=()=>Object.assign(new Error('name cleared'),{stale:true,gone:true})
 // PostgreSQL jsonb refuses NUL and lone surrogates. Input: any JSON value. Output: a copy that it accepts.
 export function clean(v){
-  if(typeof v==='string')return v.toWellFormed().replaceAll('\0','')
+  // toWellFormed needs iOS 16.4: the same result by hand (with the u flag only a lone surrogate matches \p{Cs})
+  if(typeof v==='string')return (v.toWellFormed?.()??v.replace(/\p{Cs}/gu,'\uFFFD')).replaceAll('\0','')
   if(Array.isArray(v))return v.map(clean)
   if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,clean(x)]))
   return v
