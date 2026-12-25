@@ -88,5 +88,14 @@ export const challenges = [
   {"unit":"mathg7","sets":[{"id":"mathg7.h1","title":"把太陽系搬進學校","question":"把太陽縮成一顆大球，地球的模型要放在多遠的地方？"},{"id":"mathg7.h2","title":"一張紙有多厚","question":"尺的最小刻度比一張紙還厚，要怎麼量出一張紙的厚度？"}]},
   {"unit":"mathh7","sets":[{"id":"mathh7.h1","title":"園遊會的雞蛋糕攤","question":"雞蛋糕一份要賣多少錢，班上才賺得到想要的錢？"},{"id":"mathh7.h2","title":"攻擊力和防禦力","question":"角色的攻擊力，會一直比防禦力高嗎？"}]},
   {"unit":"maths7","sets":[{"id":"maths7.h1","title":"游泳池要不要辦會員","question":"暑假要去游泳，辦會員一定比買單次票划算嗎？"},{"id":"maths7.h2","title":"寶箱裡的金幣","question":"只知道金幣花掉幾分之幾、最後剩多少，能算出寶箱裡原來有幾枚嗎？"}]},
-  {"unit":"mathj7","sets":[{"id":"mathj7.h1","title":"校外教學要租幾輛車","question":"只知道車子的總數和坐了多少人，能算出大車、小車各租幾輛嗎？"},{"id":"mathj7.h2","title":"籃球賽的得分紀錄","question":"知道一共投進幾球、得了幾分，一定算得出兩分球和三分球各進幾球嗎？"}]}
+  {"unit":"mathj7","sets":[{"id":"mathj7.h1","title":"校外教學要租幾輛車","question":"只知道車子的總數和坐了多少人，能算出大車、小車各租幾輛嗎？"},{"id":"mathj7.h2","title":"籃球賽的得分紀錄","question":"知道一共投進幾球、得了幾分，一定算得出兩分球和三分球各進幾球嗎？"}]},
+  {"unit":"mathi7","sets":[{"id":"mathi7.h1","title":"棋盤街道上的上學路線","question":"從家走到學校，換一條路走，會不會比較近？"},{"id":"mathi7.h2","title":"只說距離的藏寶線索","question":"只知道寶藏到兩條坐標軸的距離，能確定寶藏在哪裡嗎？"}]},
+  {"unit":"mathk7","sets":[{"id":"mathk7.h1","title":"桌球館的三種收費","question":"三種收費方案，去幾次的時候選哪一種最省錢？"},{"id":"mathk7.h2","title":"哥哥追弟弟","question":"哥哥騎車比較快，晚出發的他會比弟弟先到嗎？"}]},
+  {"unit":"mathl7","sets":[{"id":"mathl7.h1","title":"變速腳踏車的後齒輪","question":"後齒輪換成比較小的，踩一圈會前進得比較遠，還是比較近？"},{"id":"mathl7.h2","title":"園遊會的蜂蜜檸檬水","question":"蜂蜜剩 200 公克，檸檬汁剩 270 公克。照配方調下去，哪一種材料會先用完？"}]},
+  {"unit":"mathm7","sets":[{"id":"mathm7.h1","title":"游泳池的三種收費","question":"常去游泳的人，辦月卡就是最省錢的嗎？"},{"id":"mathm7.h2","title":"手機的電量夠不夠用","question":"只看影片時可以看的時數，出門 7 小時的時候也可以看這麼久嗎？"}]},
+  {"unit":"mathn7","sets":[{"id":"mathn7.h1","title":"救生員該從哪裡下水","question":"救生員要到海裡的 P 點。游最短的路線，或是總路程最短的路線，會最快到嗎？"},{"id":"mathn7.h2","title":"多幾站，車票多幾種","question":"輕軌從 5 站增加到 12 站，站數是原來的 2 倍多。區間的數目也是原來的 2 倍多嗎？"}]},
+  {"unit":"matho7","sets":[{"id":"matho7.h1","title":"去河邊取水，走哪裡最短","question":"從營地走到河邊取水，再走到瞭望台。在河岸的哪一點取水，全程最短？"},{"id":"matho7.h2","title":"打一次洞，打開有幾個洞","question":"色紙對摺兩次以後打洞。打開後，洞的數目一定是打洞次數的四倍嗎？"}]},
+  {"unit":"mathp7","sets":[{"id":"mathp7.h1","title":"三張照片夠不夠","question":"前面、右邊、上面都拍了照片，能確定紙箱是怎麼堆的嗎？"},{"id":"mathp7.h2","title":"看起來是實心的","question":"從前面和右邊看都是實心的大正方形，裡面就要全部放滿方塊嗎？"}]},
+  {"unit":"mathq7","sets":[{"id":"mathq7.h1","title":"大約要 30 分鐘嗎","question":"大部分玩家真的大約花 30 分鐘通過這一關嗎？"},{"id":"mathq7.h2","title":"誰投得比較準","question":"全部合起來命中率比較高的人，投籃就比較準嗎？"}]},
+  {"unit":"mathr7","sets":[{"id":"mathr7.h1","title":"平均時薪 270 元","question":"廣告寫「平均時薪 270 元」。新來的店員大概可以領到多少？"},{"id":"mathr7.h2","title":"兩班合起來的平均","question":"兩個班的平均是 70 分和 80 分。合起來的平均就是 75 分嗎？"}]}
 ]

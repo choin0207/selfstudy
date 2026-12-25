@@ -1,3 +1,4 @@
+import {wholeAsFraction} from './mixed.js'
 import { fnv1a32, makeRng } from './rng.js'
 import { check } from './answer.js'
 
@@ -9,7 +10,7 @@ function canonical(v) {
 export function buildItem(source,{seed,support,theme=null}) {
   const {gen,...base} = source
   const active = base.themeable && !base.transfer ? theme : null
-  const item = structuredClone({...base,...gen?.(makeRng(seed),active)})
+  const item = wholeAsFraction(structuredClone({...base,...gen?.(makeRng(seed),active)}))
   const key = base.id+(gen?'#'+fnv1a32(canonical(item.params)):'')
   function arrange(spec,slot) {
     if (!spec?.options) return

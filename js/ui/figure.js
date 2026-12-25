@@ -88,13 +88,29 @@ const draw={
     return c.node
   },
   number_line(data,alt){
-    const points=data.map(d=>Array.isArray(d)?d:[d,d]),values=points.map(d=>+d[0])
-    const low=Math.floor(Math.min(0,...values)),high=Math.ceil(Math.max(...values))||low+1
+    // an entry is a value, [value, label], or a mark {at, open?, ray?:'left'|'right', label?} (solutions of inequalities)
+    const marks=data.filter(d=>d&&typeof d==='object'&&!Array.isArray(d))
+    const points=data.filter(d=>!marks.includes(d)).map(d=>Array.isArray(d)?d:[d,d])
+    const values=[...points.map(d=>+d[0]),...marks.map(m=>+m.at)]
+    // every mark keeps a unit of line beside it, two on the side its ray runs
+    const room=side=>marks.map(m=>+m.at+(m.ray===side?2:1)*(side==='left'?-1:1))
+    const low=Math.floor(Math.min(0,...values,...room('left'))),top=Math.ceil(Math.max(...values,...room('right'))),high=top>low?top:low+1
     const c=canvas(100,alt),x=v=>24+(v-low)*(W-48)/(high-low||1)
     c.line(8,48,W-8,48)
     const step=Math.max(1,Math.ceil((high-low)*28/(W-48)))
-    for(let v=low;v<=high;v+=step){c.line(x(v),40,x(v),56);c.text(x(v),76,v)}
-    for(const [v,label] of points){c.dot(x(+v),48);c.text(x(+v),28,label)}
+    const minus=t=>String(t).replace(/^-(?=\d)/,'−')
+    for(let v=low;v<=high;v+=step){c.line(x(v),40,x(v),56);c.text(x(v),76,minus(v))}
+    for(const [v,label] of points){c.dot(x(+v),48);c.text(x(+v),28,minus(label))}
+    // rays are thick and end in an arrow head; circles go on top, hollow = the end value is not included
+    for(const m of marks)if(m.ray){
+      const end=m.ray==='left'?4:W-4,back=m.ray==='left'?12:-12
+      c.line(x(+m.at),48,end+back,48,'primary',6)
+      c.node.append(mk('path',{d:'M'+end+',48L'+(end+back)+',39L'+(end+back)+',57Z',fill:'var(--primary)'}))
+    }
+    for(const m of marks){
+      c.node.append(mk('circle',{cx:x(+m.at),cy:48,r:8,fill:m.open?'var(--bg)':'var(--primary)',stroke:'var(--primary)','stroke-width':3.5}))
+      c.text(x(+m.at),28,minus(m.label??m.at))
+    }
     return c.node
   },
   right_triangle([a,b,h],alt){
@@ -339,7 +355,7 @@ export function diagram(f){
   const node=stack()
   if(!f)return node
   if(f.type==='polygon'){
-    if(validPolygon(f.data))node.append(polygon(f.data,f.alt),note('圖形依比例畫'))
+    if(validPolygon(f.data))node.append(polygon(f.data,f.alt),note(f.data.free?'圖形不依比例畫':'圖形依比例畫'))
   }else if(SHAPE_TYPES.includes(f.type)){
     if(!figureProblems(f).length)node.append(draw[f.type](f.data,f.alt))
   }else if(Array.isArray(f.data)&&f.data.length){

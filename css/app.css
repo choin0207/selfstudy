@@ -169,3 +169,11 @@ button:disabled{color:var(--text-2);background:var(--surface-2);border-style:das
 @media(prefers-reduced-motion: reduce){*{transition-duration:0s}}
 
 .first-do{display:block;margin:-4px 0 4px;padding:0 16px}
+/* superscript digits of the fonts are too small to read */
+.pow{font-size:1.35em;line-height:0}
+/* segment, ray and line signs over two letters */
+.geo{display:inline-block;white-space:nowrap}
+.geo>span{position:relative;display:inline-block;padding:0 .1em;line-height:1.5}
+.geo>span::before{content:'';position:absolute;left:0;right:0;top:0;border-top:2px solid}
+.geo-ray>span::after,.geo-line>span::after{content:'';position:absolute;right:-.1em;top:calc(1px - .25em);border:.25em solid transparent;border-left-color:currentColor;border-right:0}
+.geo-line::before{content:'';display:inline-block;width:0;height:0;vertical-align:top;margin-top:calc(1px - .25em);border:.25em solid transparent;border-right-color:currentColor;border-left:0}

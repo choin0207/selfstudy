@@ -30,7 +30,9 @@ export function shapeDrawers({canvas,mk,W}){
   const closed=points=>'M'+points.join('L')+'Z'
 
   function sector({circles},alt){
-    const per=circles.length===4?2:circles.length,cell=W/per,r=Math.min(88,cell/2-22),row=2*r+64,rows=Math.ceil(circles.length/per)
+    const per=circles.length===4?2:circles.length,cell=W/per,r=Math.min(88,cell/2-22),rows=Math.ceil(circles.length/per)
+    // in an equal-parts circle any label inside sits on a dividing line: the radius is written under the circle
+    const below=circles.some(c=>c.parts&&c.radius),row=2*r+64+(below?20:0)
     const b=board(rows*row,alt)
     circles.forEach((c,i)=>{
       const o=[cell*(i%per)+cell/2,Math.floor(i/per)*row+r+20],start=c.start??0
@@ -40,7 +42,8 @@ export function shapeDrawers({canvas,mk,W}){
       const step=c.parts?360/c.parts:0
       for(let k=0;k<(c.shaded??0);k++)b.shade(wedge(start+k*step,step))
       if(c.angle)b.shade(wedge(start,c.angle))
-      b.path('M'+[o[0]-r,o[1]]+'a'+r+','+r+' 0 1 0 '+2*r+',0a'+r+','+r+' 0 1 0 '+-2*r+',0Z')
+      if(c.only)b.path(wedge(start,c.angle))
+      else b.path('M'+[o[0]-r,o[1]]+'a'+r+','+r+' 0 1 0 '+2*r+',0a'+r+','+r+' 0 1 0 '+-2*r+',0Z')
       if(c.parts)for(let k=0;k<c.parts;k++)b.line(o,at(start+k*step))
       if(c.angle){
         b.line(o,at(start));b.line(o,at(start+c.angle))
@@ -48,18 +51,20 @@ export function shapeDrawers({canvas,mk,W}){
         b.path('M'+at(start,small)+'A'+small+','+small+' 0 '+(c.angle>180?1:0)+' 0 '+at(start+c.angle,small))
         if(c.label)b.text(at(start+c.angle/2,small+18),c.label)
       }else if(c.label)b.text([o[0],o[1]-r/2],c.label)
-      if(c.radius){
-        if(!c.angle&&!c.parts)b.line(o,at(start))
+      const under=c.parts&&c.radius
+      if(under)b.text([o[0],o[1]+r+20],c.radius.includes('半徑')?c.radius:'半徑 '+c.radius)
+      else if(c.radius){
+        if(!c.angle)b.line(o,at(start))
         const mid=at(start,r/2),n=rad(start)
         b.text([mid[0]+13*Math.sin(n),mid[1]+13*Math.cos(n)],c.radius)
       }
       b.dot(o,3)
-      if(c.name)b.text([o[0],o[1]+r+22],c.name)
+      if(c.name)b.text([o[0],o[1]+r+(under?40:22)],c.name)
     })
     return b.node
   }
 
-  function grid({cols,rows,cells=[],shapes=[],axes=[],points=[]},alt){
+  function grid({cols,rows,cells=[],shapes=[],axes=[],points=[],labels=[],frames=[]},alt){
     const size=Math.min(36,(W-40)/cols),left=(W-size*cols)/2,top=24,b=board(rows*size+48,alt)
     const at=([x,y])=>[left+x*size,top+(rows-y)*size]
     const square=(x,y)=>closed([at([x,y]),at([x+1,y]),at([x+1,y+1]),at([x,y+1])])
@@ -83,6 +88,9 @@ export function shapeDrawers({canvas,mk,W}){
       const p=at([x,y])
       b.dot(p,5);b.text([p[0]+11,p[1]-11],name)
     }
+    for(const [x,y,w,h] of frames)b.path(closed([at([x,y]),at([x+w,y]),at([x+w,y+h]),at([x,y+h])]),{width:4})
+    // plain words without a dot, centred on the given place
+    for(const [x,y,t] of labels)b.text(at([x,y]),t)
     return b.node
   }
 
@@ -159,6 +167,7 @@ export function shapeDrawers({canvas,mk,W}){
         if(s.vertices)v.forEach((p,i)=>b.text([p[0]+beside[i][0],p[1]+beside[i][1]],'ABCDEFGH'[i]))
       }}
     }
+    if(s.shape==='prism'&&s.base)return based(s)
     if(s.shape==='prism'||s.shape==='pyramid'){
       const n=s.sides,pointed=s.shape==='pyramid',height=pointed?2:1.8
       const low=ring(n,0),vertices=pointed?[...low,[0,height,0]]:[...low,...ring(n,height)]
@@ -177,10 +186,12 @@ export function shapeDrawers({canvas,mk,W}){
       }}
     }
     // round solids: radius 1, drawn with ellipses
-    const height=s.shape==='sphere'?2:2.1,flatness=.32
-    const corners=[[-1,-flatness/1,0],[1,-flatness,0],[-1,height+(s.shape==='cylinder'?flatness:0),0],[1,height,0]]
+    // a cylinder with size [radius, height] keeps those proportions; the longer of diameter and height is 2.4 units
+    const sized=s.shape==='cylinder'&&s.size,span=sized?2.4/Math.max(2*s.size[0],s.size[1]):0,wideness=sized?s.size[0]*span:1
+    const height=sized?s.size[1]*span:s.shape==='sphere'?2:2.1,flatness=.32,edge=flatness*wideness
+    const corners=[[-wideness,-edge,0],[wideness,-edge,0],[-wideness,height+(s.shape==='cylinder'?edge:0),0],[wideness,height,0]]
     return {corners,draw(b,at){
-      const unit=at([1,0,0])[0]-at([0,0,0])[0],r=unit,ry=unit*flatness
+      const unit=at([1,0,0])[0]-at([0,0,0])[0],r=unit*wideness,ry=r*flatness
       const bottom=at([0,0,0]),top=at([0,height,0]),arc=(c,sweep,dash,yy=ry)=>b.path('M'+[c[0]-r,c[1]]+'A'+r+','+yy+' 0 0 '+sweep+' '+[c[0]+r,c[1]],{dash})
       const labels=s.labels??{}
       if(s.shape==='sphere'){
@@ -194,7 +205,8 @@ export function shapeDrawers({canvas,mk,W}){
       if(s.shape==='cylinder'){
         arc(top,0,null);arc(top,1,null)
         for(const dx of [-r,r])b.line([bottom[0]+dx,bottom[1]],[top[0]+dx,top[1]])
-        if(labels.radius){b.dot(top,2.5);b.line(top,[top[0]+r,top[1]]);b.text([top[0]+r/2,top[1]-9],labels.radius)}
+        // sized cylinders write the radius above the top face, so a flat ellipse never runs through it
+        if(labels.radius){b.dot(top,2.5);b.line(top,[top[0]+r,top[1]]);b.text([top[0]+r/2,top[1]-(sized?ry+11:9)],labels.radius)}
         if(labels.height)b.text([bottom[0]+r+6,(bottom[1]+top[1])/2],labels.height,'start')
       }else{
         for(const dx of [-r,r])b.line([bottom[0]+dx,bottom[1]],top)
@@ -205,23 +217,67 @@ export function shapeDrawers({canvas,mk,W}){
   }
 
   function solid({solids},alt){
-    const per=solids.length===4?2:solids.length,cell=W/per,tall=per===1?190:per===2?140:110,row=tall+88,rows=Math.ceil(solids.length/per)
+    // stacks of cubes are read cube by cube: two to a row, about 150 px wide each
+    const stacks=solids.every(s=>s.shape==='stack')
+    const per=stacks?Math.min(2,solids.length):solids.length===4?2:solids.length,cell=W/per,tall=stacks?170:per===1?190:per===2?140:110,row=tall+88,rows=Math.ceil(solids.length/per)
     const b=board(rows*row,alt),models=solids.map(model)
     // cuboids and stacks of one picture share a scale, so their sizes can be compared
     const extent=m=>{const p=m.corners.map(flat);return [0,1].map(k=>[Math.min(...p.map(q=>q[k])),Math.max(...p.map(q=>q[k]))])}
     // room beside a cuboid for its height label (left) and width label (right), so neither is pushed onto a line
     const sides=s=>{const [,deep,up]=Array.isArray(s.labels)?s.labels:[],base=per===3?20:46
+      if(s.shape==='stack'&&stacks)return [8,8]
+      if(s.base)return [Math.max(base,56),Math.max(base,56)]
+      if(s.shape==='cylinder'&&s.size)return [base,Math.max(base,wide(s.labels?.height??'')+12)]
       return ['cube','cuboid'].includes(s.shape)?[up?Math.max(base,wide(up)+14):base,deep?Math.max(base,wide(deep)+12):base]:[base,base]}
     const fit=(m,i)=>{const [[x0,x1],[y0,y1]]=extent(m),[a,c]=sides(solids[i]);return Math.min(Math.max(40,cell-a-c)/(x1-x0),tall/(y1-y0))}
     const boxed=s=>['cube','cuboid','stack'].includes(s.shape)
     const shared=Math.min(...models.map((m,i)=>boxed(solids[i])?fit(m,i):Infinity))
     models.forEach((m,i)=>{
       const scale=boxed(solids[i])?shared:fit(m,i),[[x0,x1],[y0,y1]]=extent(m),[a,c]=sides(solids[i])
-      const ox=cell*(i%per)+cell/2+(a-c)/2-scale*(x0+x1)/2,oy=Math.floor(i/per)*row+24+tall/2-scale*(y0+y1)/2
+      const top=Math.floor(i/per)*row+24
+      // stacks stand on one floor line, with the name right under them
+      const ox=cell*(i%per)+cell/2+(a-c)/2-scale*(x0+x1)/2,oy=stacks?top+tall-scale*y1:top+tall/2-scale*(y0+y1)/2
       m.draw(b,p=>{const [x,y]=flat(p);return [ox+scale*x,oy+scale*y]})
-      if(solids[i].name)b.text([cell*(i%per)+cell/2,Math.floor(i/per)*row+tall+74],solids[i].name)
+      if(solids[i].name)b.text([cell*(i%per)+cell/2,Math.floor(i/per)*row+tall+(stacks?40:74)],solids[i].name)
     })
     return b.node
+  }
+
+  // Prism over a given polygon. s.base = [[x, depth]] in the author's units, s.height upward; side lengths are written
+  // outside the top face (front sides: under the bottom edge), the height beside the rightmost upright edge.
+  function based(s){
+    const xs=s.base.map(p=>p[0]),zs=s.base.map(p=>p[1]),k=2.6/Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs),s.height)
+    // depth is drawn 1.7 times longer, or the top face is too flat to hold its marks
+    const put=([x,z],y)=>[(x-Math.min(...xs))*k,y*k,(z-Math.min(...zs))*k*1.7]
+    const n=s.base.length,low=s.base.map(p=>put(p,0)),high=s.base.map(p=>put(p,s.height)),vertices=[...low,...high]
+    const faces=[low.map((_,i)=>i),...low.map((_,i)=>{const j=(i+1)%n;return [i,j,j+n,i+n]}),low.map((_,i)=>i+n)]
+    const {edges}=polyhedron(vertices,faces)
+    return {corners:vertices,draw(b,at){
+      const v=vertices.map(at),top=v.slice(n),centre=mean(top)
+      for(const e of edges)b.line(v[e.ends[0]],v[e.ends[1]],2,e.show?null:'5 5')
+      // outward unit normal of the top side i on screen
+      const out=i=>{const p=top[i],q=top[(i+1)%n];let x=q[1]-p[1],y=p[0]-q[0];const m=Math.hypot(x,y)||1;x/=m;y/=m
+        return (((p[0]+q[0])/2-centre[0])*x+((p[1]+q[1])/2-centre[1])*y<0)?[-x,-y]:[x,y]}
+      ;(s.labels?.edges??[]).forEach((label,i)=>{
+        if(label==null)return
+        const [nx,ny]=out(i),ring=ny>.3?v.slice(0,n):top,p=ring[i],q=ring[(i+1)%n],d=Math.abs(nx)*wide(label)/2+Math.abs(ny)*9+4
+        b.text([(p[0]+q[0])/2+nx*d,(p[1]+q[1])/2+ny*d],label)
+      })
+      if(s.right!=null){
+        const c=s.base[s.right],toward=j=>{const p=s.base[(s.right+j+n)%n],m=Math.hypot(p[0]-c[0],p[1]-c[1]);return [(p[0]-c[0])/m*.16/k,(p[1]-c[1])/m*.16/k]}
+        const [a,d]=[toward(1),toward(-1)],mark=[a,[a[0]+d[0],a[1]+d[1]],d].map(m=>at(put([c[0]+m[0],c[1]+m[1]],s.height)))
+        b.path('M'+mark.join('L'),{width:1.5})
+      }
+      if(s.altitude){
+        const from=at(put(s.altitude.from,s.height)),to=at(put(s.altitude.to,s.height))
+        b.line(from,to,1.5,'3 4')
+        if(s.altitude.label)b.text([(from[0]+to[0])/2+9,(from[1]+to[1])/2+7],s.altitude.label,'start')
+      }
+      if(s.labels?.height){
+        const i=top.reduce((m,p,j)=>p[0]>top[m][0]?j:m,0)
+        b.text([top[i][0]+8,(top[i][1]+v[i][1])/2],s.labels.height,'start')
+      }
+    }}
   }
 
   // Faces of a net as polygons (unit coordinates, y down), circles and circle sectors
@@ -307,7 +363,7 @@ export function shapeDrawers({canvas,mk,W}){
     return b.node
   }
   // every part carries its name and its percent or angle outside the circle, so no colour is needed
-  function pie({slices},alt){
+  function pie({slices,scale},alt){
     const r=70,ox=W/2,total=slices.reduce((n,s)=>n+(s.percent??s.angle),0)
     let turn=0
     // clockwise from the top
@@ -322,6 +378,8 @@ export function shapeDrawers({canvas,mk,W}){
     const at=(x,y,len)=>[ox+x*len,oy+y*len]
     b.path('M'+[ox-r,oy]+'a'+r+','+r+' 0 1 0 '+2*r+',0a'+r+','+r+' 0 1 0 '+-2*r+',0Z')
     for(const p of parts)b.line([ox,oy],at(Math.sin(rad(p.from)),-Math.cos(rad(p.from)),r))
+    // optional 100 equal marks (1 % each) from the top, every tenth longer
+    if(scale)for(let k=0;k<100;k++){const t=rad(k*3.6),x=Math.sin(t),y=-Math.cos(t);b.line(at(x,y,r-(k%10?4:9)),at(x,y,r),1)}
     sides.forEach((list,side)=>{
       list.sort((a,c)=>a.y-c.y)
       // keep two-line labels apart, then keep the column inside the picture
@@ -390,5 +448,166 @@ export function shapeDrawers({canvas,mk,W}){
     }
     return b.node
   }
-  return {sector,grid,solid,net,pie,water}
+  // coordinate plane: square cells, axes through the origin, named points and up to four lines ax + by = c
+  function plane({x,y,points=[],lines=[]},alt){
+    const nx=x[1]-x[0],ny=y[1]-y[0],cell=Math.min((W-60)/nx,300/ny,40),left=(W-cell*nx)/2,top=26
+    const b=board(ny*cell+56,alt),at=(u,v)=>[left+(u-x[0])*cell,top+(y[1]-v)*cell],minus=v=>String(v).replace('-','−')
+    for(let u=x[0];u<=x[1];u++)b.line(at(u,y[0]),at(u,y[1]),1,null,{stroke:'var(--line)'})
+    for(let v=y[0];v<=y[1];v++)b.line(at(x[0],v),at(x[1],v),1,null,{stroke:'var(--line)'})
+    const east=[at(x[1],0)[0]+12,at(0,0)[1]],north=[at(0,0)[0],at(0,y[1])[1]-10]
+    b.line(at(x[0],0),east,2);b.line(at(0,y[0]),north,2)
+    for(const d of [-5,5]){b.line(east,[east[0]-8,east[1]+d],2);b.line(north,[north[0]+d,north[1]+8],2)}
+    b.text([east[0]+8,east[1]],'x');b.text([north[0]+12,north[1]],'y')
+    const every=cell<12?5:cell<26?2:1,o=at(0,0),taken=[]
+    // screen box of a text as b.text draws it, so line names can keep clear of numbers and point names
+    const box=(p,t,anchor='middle')=>{const w=wide(t),l=Math.min(Math.max(anchor==='middle'?p[0]-w/2:anchor==='end'?p[0]-w:p[0],2),W-w-2);return [l,p[1]-9,l+w,p[1]+9]}
+    const write=(p,t,anchor)=>{taken.push(box(p,t,anchor));b.text(p,t,anchor)}
+    // the numbers are written after the lines, so a line lying on a grid line never covers them
+    const ticks=[[[o[0]-9,o[1]+13],'O']]
+    for(let u=x[0];u<=x[1];u++)if(u&&u%every===0)ticks.push([[at(u,0)[0],o[1]+13],minus(u)])
+    for(let v=y[0];v<=y[1];v++)if(v&&v%every===0)ticks.push([[o[0]-7,at(0,v)[1]],minus(v),'end'])
+    for(const [p,t,anchor] of ticks)taken.push(box(p,t,anchor))
+    taken.push(box([east[0]+8,east[1]],'x'),box([north[0]+12,north[1]],'y'))
+    const names=points.filter(q=>q[2]).map(([u,v,name])=>{const p=at(u,v);return [[p[0]+9,p[1]-12],name]})
+    for(const [p,name] of names)taken.push(box(p,name,'start'))
+    const drawn=[]
+    lines.forEach((l,i)=>{
+      const hits=[]
+      const add=(u,v)=>{if(u>=x[0]-1e-9&&u<=x[1]+1e-9&&v>=y[0]-1e-9&&v<=y[1]+1e-9&&!hits.some(h=>Math.abs(h[0]-u)+Math.abs(h[1]-v)<1e-6))hits.push([u,v])}
+      if(l.b)for(const u of x)add(u,(l.c-l.a*u)/l.b)
+      if(l.a)for(const v of y)add((l.c-l.b*v)/l.a,v)
+      if(hits.length<2)return
+      hits.sort((p,q)=>q[1]-p[1]||q[0]-p[0])
+      const from=at(...hits[0]),to=at(...hits.at(-1))
+      // each line has its own dash pattern, so they differ without colour
+      b.line(from,to,3,[null,'9 5','2 5','13 4 2 4'][i],{stroke:'var(--primary)'})
+      drawn.push({from,to,label:[l.name,l.label].filter(Boolean).join('：'),second:i%2===1})
+    })
+    for(const [p,t,anchor] of ticks)b.text(p,t,anchor)
+    const axes=[{from:at(x[0],0),to:at(x[1],0)},{from:at(0,y[0]),to:at(0,y[1])}]
+    for(const {from,to,label,second} of drawn){
+      if(!label)continue
+      // beside the line: the first free spot, starting near its upper (first line) or lower (second) end
+      const spots=[.18,.3,.08,.42,.58,.7,.82,.92].flatMap(t=>[[t,1],[t,-1]]).map(([t,side])=>{
+        const along=second?1-t:t,px=from[0]+(to[0]-from[0])*along,py=from[1]+(to[1]-from[1])*along,rising=(to[0]-from[0])*(to[1]-from[1])<0
+        const before=rising===(side>0)
+        return {p:[px+(before?-10:10),py-9*side],anchor:before?'end':'start'}
+      })
+      // a text costs more than a line running through the name
+      const crosses=(r,{from:p,to:q})=>Array.from({length:61},(_,k)=>[p[0]+(q[0]-p[0])*k/60,p[1]+(q[1]-p[1])*k/60]).some(([u,v])=>u>r[0]&&u<r[2]&&v>r[1]&&v<r[3])
+      const clash=s=>{const r=box(s.p,label,s.anchor);return 10*taken.filter(k=>r[0]<k[2]&&r[2]>k[0]&&r[1]<k[3]&&r[3]>k[1]).length+[...drawn,...axes].filter(d=>crosses(r,d)).length}
+      const best=spots.reduce((m,s)=>clash(s)<clash(m)?s:m)
+      write(best.p,label,best.anchor)
+    }
+    for(const [u,v] of points)b.dot(at(u,v),5)
+    for(const [p,name] of names)b.text(p,name,'start')
+    return b.node
+  }
+  // histogram: touching bars over class boundaries, counts upward; the unknown bar is a dashed "?" slot without height
+  function histogram({edges,counts,unknown,polygon,xlabel,ylabel},alt){
+    const n=counts.length,left=40,right=W-22,w=(right-left)/n,top=ylabel?34:16,bottom=top+170
+    const two=w<34,b=board(bottom+(two?44:28)+(xlabel?22:0),alt)
+    // grid step: the largest round number that puts every bar top on a line, so each height can be read
+    const real=counts.filter((_,i)=>i!==unknown),max=Math.max(1,...real),rows=s=>Math.ceil(max/s)
+    const fit=[100,50,25,20,10,5,4,2,1].find(s=>rows(s)>=4&&real.every(c=>c%s===0))
+    const step=fit&&rows(fit)<=15?fit:[1,2,5,10,20,50,100,200,500].find(s=>rows(s)<=15),every=rows(step)>10?2:1
+    const high=rows(step)*step+(unknown!=null?step:0)
+    const y=v=>bottom-(bottom-top)*v/high,x=i=>left+i*w
+    for(let v=0;v<=high;v+=step){b.line([left,y(v)],[right,y(v)],1,null,{stroke:'var(--line)'});if(v/step%every===0)b.text([left-6,y(v)],v,'end')}
+    counts.forEach((c,i)=>{
+      const box=h=>closed([[x(i),bottom],[x(i),y(h)],[x(i)+w,y(h)],[x(i)+w,bottom]])
+      if(i===unknown){b.path(box(high),{dash:'5 5'});b.text([x(i)+w/2,(top+bottom)/2],'？')}
+      else if(c){b.path(box(c),{fill:'var(--soft)'})}
+    })
+    if(polygon){
+      const at=i=>[x(i)+w/2,y(counts[i])]
+      counts.forEach((c,i)=>{
+        if(i===unknown)return
+        if(i&&i-1!==unknown)b.line(at(i-1),at(i),3,null,{stroke:'var(--primary)'})
+        b.dot(at(i),4)
+      })
+    }
+    b.line([left,top],[left,bottom]);b.line([left,bottom],[right,bottom])
+    edges.forEach((v,i)=>b.text([x(i),bottom+(two&&i%2?32:16)],v))
+    if(ylabel)b.text([2,12],'縱軸：'+ylabel,'start')
+    if(xlabel)b.text([W/2,bottom+(two?54:38)],'橫軸：'+xlabel)
+    return b.node
+  }
+
+  // the three views of a cube pile, or any 0/1 tables, each in its own thick square frame
+  function views({views:given,heights,depth},alt){
+    let list=given
+    if(heights){
+      const rows=heights.length,cols=heights[0].length,size=Math.max(3,rows,cols,...heights.flat())
+      const table=f=>Array.from({length:size},(_,r)=>Array.from({length:size},(_,c)=>f(r,c)?1:0))
+      // height rows go from back to front; seen from the right, the front row is on the left
+      const column=c=>Math.max(0,...heights.map(r=>r[c]??0)),row=r=>Math.max(0,...heights[r]??[0])
+      list=[{name:'前視圖',cells:table((r,c)=>column(c)>=size-r)},{name:'上視圖',cells:table((r,c)=>(heights[r]?.[c]??0)>0)},
+        {name:'右視圖',cells:table((r,c)=>row(rows-1-c)>=size-r)}]
+    }
+    const slot=W/list.length,size=Math.max(...list.map(v=>Math.max(v.cells.length,v.cells[0].length))),cell=Math.min(34,(slot-20)/size)
+    const top=depth?24:8,b=board(top+size*cell+(depth?50:30),alt)
+    list.forEach((v,i)=>{
+      const left=slot*i+(slot-cell*v.cells[0].length)/2,rows=v.cells.length,cols=v.cells[0].length
+      const square=(c,r)=>closed([[left+c*cell,top+r*cell],[left+(c+1)*cell,top+r*cell],[left+(c+1)*cell,top+(r+1)*cell],[left+c*cell,top+(r+1)*cell]])
+      v.cells.forEach((line,r)=>line.forEach((on,c)=>{if(on)b.shade(square(c,r));b.path(square(c,r),{width:on?2:1})}))
+      b.path(closed([[left,top],[left+cols*cell,top],[left+cols*cell,top+rows*cell],[left,top+rows*cell]]),{width:4})
+      const mid=left+cols*cell/2,foot=top+rows*cell
+      if(depth&&v.name==='上視圖'){b.text([mid,top-12],'後');b.text([mid,foot+14],'前')}
+      b.text([mid,top+size*cell+(depth?36:18)],v.name)
+    })
+    return b.node
+  }
+
+  // segments (dot at both ends), rays (dot, then arrow), lines (two arrows), right angle marks and dash-dot mirror axes
+  function geometry({lines=[],points=[],right=[],axes=[],shapes=[]},alt){
+    const all=[...lines.flatMap(l=>[l.from,l.to]),...axes.flatMap(a=>[a.from,a.to]),...shapes.flat(),...points]
+    const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys)
+    const k=Math.min((W-110)/(x1-x0||1),220/(y1-y0||1)),pad=44,height=(y1-y0)*k+2*pad,left=(W-(x1-x0)*k)/2
+    const b=board(height,alt),at=([x,y])=>[left+(x-x0)*k,pad+(y1-y)*k]
+    const unit=(p,q)=>{const m=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return [(q[0]-p[0])/m,(q[1]-p[1])/m]}
+    const head=(tip,[ux,uy])=>{for(const s of [1,-1])b.line(tip,[tip[0]-12*ux-6*s*uy,tip[1]-12*uy+6*s*ux],2.5)}
+    for(const s of shapes)b.path(closed(s.map(at)))
+    const segments=shapes.flatMap(s=>s.map((p,i)=>[at(p),at(s[(i+1)%s.length])]))
+    for(const l of lines){
+      let p=at(l.from),q=at(l.to)
+      const u=unit(p,q),ends=[p,q]
+      // a ray runs past its second point, a line past both
+      if(l.kind!=='segment'){q=[q[0]+26*u[0],q[1]+26*u[1]];head(q,u)}
+      if(l.kind==='line'){p=[p[0]-26*u[0],p[1]-26*u[1]];head(p,[-u[0],-u[1]])}
+      b.line(p,q,2.5,l.dashed?'7 5':null)
+      segments.push([p,q])
+      if(l.kind!=='line')b.dot(ends[0],4.5)
+      if(l.kind==='segment')b.dot(ends[1],4.5)
+      if(l.label){const n=[u[1],-u[0]];b.text([(ends[0][0]+ends[1][0])/2+n[0]*16,(ends[0][1]+ends[1][1])/2+n[1]*16],l.label)}
+    }
+    for(const a of axes){
+      const p=at(a.from),q=at(a.to)
+      b.line(p,q,3,'12 5 2 5',{stroke:'var(--primary)'})
+      segments.push([p,q])
+      const up=p[1]<=q[1]?p:q
+      b.text([up[0],up[1]-14],a.label??'對稱軸')
+    }
+    for(const r of right){
+      const o=at(r.at),u=unit(o,at(r.a)),v=unit(o,at(r.b)),m=13
+      b.path('M'+[o[0]+u[0]*m,o[1]+u[1]*m]+'L'+[o[0]+(u[0]+v[0])*m,o[1]+(u[1]+v[1])*m]+'L'+[o[0]+v[0]*m,o[1]+v[1]*m],{width:2})
+    }
+    // each point name takes the neighbouring spot crossed by the fewest lines
+    const placed=[]
+    for(const [x,y,name] of points){
+      const p=at([x,y])
+      b.dot(p,4.5)
+      if(!name)continue
+      const w=wide(name)
+      const spots=[[1,-1],[-1,-1],[1,1],[-1,1],[0,-1],[0,1],[1,0],[-1,0]].map(([i,j])=>[p[0]+i*(w/2+8),p[1]+j*16])
+      const cost=([cx,cy])=>{const r=[cx-w/2,cy-9,cx+w/2,cy+9]
+        return segments.filter(([s,t])=>Array.from({length:81},(_,n)=>[s[0]+(t[0]-s[0])*n/80,s[1]+(t[1]-s[1])*n/80]).some(([a,c])=>a>r[0]&&a<r[2]&&c>r[1]&&c<r[3])).length+
+          10*placed.filter(o=>r[0]<o[2]&&r[2]>o[0]&&r[1]<o[3]&&r[3]>o[1]).length}
+      const best=spots.reduce((m,s)=>cost(s)<cost(m)?s:m)
+      placed.push([best[0]-w/2,best[1]-9,best[0]+w/2,best[1]+9])
+      b.text(best,name)
+    }
+    return b.node
+  }
+  return {sector,grid,solid,net,pie,water,plane,histogram,views,geometry}
 }

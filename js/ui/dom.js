@@ -125,10 +125,43 @@ export function actions(...cs){
   foot.replaceChildren(row(...cs))
   if(main.dataset.locked)lockTaps(true)
 }
+// Drawn as a stacked fraction: digits/digits, one lower-case letter (with a coefficient) over a number, and a bracketed
+// expression over a number, letter or bracket. A letter below is taken only under a bracket, so units stay (km/h, m/s).
+const TERM='[(（][^()（）/]*[\\d+−×-][^()（）/]*[)）]'
+// No lookbehind: iOS before 16.4 cannot parse it. Group 1 is the letter form; its left neighbour is checked in cut().
+const FRACTION=new RegExp('-?\\d+\\/\\d+'+
+  '|(\\d*[a-z]\\/\\d+(?![A-Za-z\\d./²³]))'+
+  '|'+TERM+'\\/(?:'+TERM+'|\\d*[a-z](?![A-Za-z])|\\d+(?![A-Za-z\\d.²³]))','g')
+// Text cut into [plain, fraction, plain, ...]
+function cut(text){
+  const out=[];let from=0,m
+  FRACTION.lastIndex=0
+  while((m=FRACTION.exec(text))){
+    if(m[1]&&m.index&&/[A-Za-z\d.]/.test(text[m.index-1])){FRACTION.lastIndex=m.index+1;continue}
+    out.push(text.slice(from,m.index),m[0]);from=FRACTION.lastIndex
+  }
+  return [...out,text.slice(from)]
+}
+const POWER=/([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+)/g
+const powers=s=>s.split(POWER).map((t,i)=>i%2?el('span',{class:'pow'},t):t).filter(t=>t!=='')
+const inner=s=>/^[(（].*[)）]$/.test(s)?s.slice(1,-1):s
+// {線段AB}, {射線AB}, {直線AB}: the two letters with the textbook sign above; read aloud in words
+const GEO=/\{(線段|射線|直線) ?([A-Z]′?[A-Z]′?)\}/g
+const KIND={線段:'segment',射線:'ray',直線:'line'}
 export function rich(text){
-  return String(text).split(/(-?\d+\/\d+)/g).map((s,i)=>{
-    if(i%2===0)return s
-    const [n,d]=s.split('/')
-    return el('span',{class:'frac',role:'img','aria-label':d+'分之'+n},el('span',{},n),el('span',{},d))
+  const parts=String(text).split(GEO)
+  if(parts.length===1)return plainRich(parts[0])
+  const out=[]
+  for(let i=0;i<parts.length;i+=3){
+    out.push(...plainRich(parts[i]))
+    if(i+2<parts.length)out.push(el('span',{class:'geo geo-'+KIND[parts[i+1]],role:'img','aria-label':parts[i+1]+' '+parts[i+2]},el('span',{'aria-hidden':'true'},parts[i+2])))
+  }
+  return out
+}
+function plainRich(text){
+  return cut(String(text)).flatMap((s,i)=>{
+    if(i%2===0)return powers(s)
+    const at=s.lastIndexOf('/'),n=inner(s.slice(0,at)),d=inner(s.slice(at+1))
+    return el('span',{class:'frac',role:'img','aria-label':d+'分之'+n},el('span',{},...powers(n)),el('span',{},...powers(d)))
   })
 }
