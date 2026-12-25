@@ -220,6 +220,24 @@ async function write(kind,payload,skill_id=null,event_id=uuid()){
   }catch(err){failed(err)}
 }
 const skill_idFor=p=>p.skill??null
+// Challenge events carry no unit, skill or segment fields, so replaying them changes no state (DESIGN_L5 8.1)
+export const writeChallenge=payload=>write('challenge',payload)
+// Unsent challenge input, one draft slot per question (key 'challenge:<q_id>', value {q_version, input}), so one
+// question or tab never overwrites another; an unfinished segment has its own slot and is left alone
+let typing=Promise.resolve()
+export async function challengeInput(q_id,q_version){
+  await typing.catch(()=>{})
+  const d=await store?.loadDraft('challenge:'+q_id)
+  return d?.q_version===q_version?d.input:undefined
+}
+export function saveChallengeInput(q_id,q_version,input){
+  const target=store
+  typing=typing.catch(()=>{}).then(async()=>{
+    if(!target||target!==store)return
+    try{await target.saveDraft({q_version,input},'challenge:'+q_id)}catch(err){failed(err)}
+  })
+  return typing
+}
 export async function saveDraft(patch={}){
   if(!draft)return
   Object.assign(draft,patch)

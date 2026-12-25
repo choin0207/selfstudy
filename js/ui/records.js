@@ -11,6 +11,7 @@ import {makeRng} from '../core/rng.js'
 import {time} from './entry.js'
 import {now} from '../data/clock.js'
 import {steps} from './lesson.js'
+import {challengeRecords} from './challenge.js'
 const iso=d=>new Date(d*86400000).toISOString().slice(0,10)
 const dateOf=e=>iso(dayOf(e.at_ms))
 const moment=ms=>el('span',{class:'nowrap'},date(dayOf(ms))+' '+time(ms))
@@ -20,7 +21,7 @@ const statusText=(status,answered)=>status==='new'&&answered?'還沒開始練習
 const difficulty=['基本題','標準題','變化題']
 const skills=sortedCatalog().flatMap(u=>u.skills.map(x=>[x.id,u.title+' · '+x.name]))
 const due=(s,day)=>s.due_day==null?'尚未安排':s.due_day<=day?'今天':date(s.due_day)
-const kinds={attempt:'作答',concept:'概念',session:'學習活動',override:'人工調整',adjust:'系統調整',correction:'更正',hint:'提示'}
+const kinds={attempt:'作答',concept:'概念',session:'學習活動',override:'人工調整',adjust:'系統調整',correction:'更正',hint:'提示',challenge:'挑戰題'}
 const fields={support:'支持級別',difficulty:'難度',due_day:'下次複習日',unlock:'解除今天的停損',status:'狀態',locked_until_day:'停損到',stop_run:'停損次數',pass_count:'通過次數',review_index:'複習階段'}
 // the local edition shows the four words the child chose from
 let words=supportNames
@@ -52,6 +53,7 @@ const chosen=e=>'自己選了'+stages[e.stage]+'：'+levels[e.chosen_support]
 export async function readableAnswer(e,list=false){
   const raw=String(e.raw_answer??'')
   if(e.kind==='session'&&e.chosen_support!=null)return chosen(e)
+  if(e.kind==='challenge')return e.answer_given??''
   if(e.kind!=='attempt'||e.raw_answer==null)return raw
   // at full support the student answers the reason question, not the question shown: say so
   return (e.support===0?'理由題：':'')+await optionText(e,raw,list)
@@ -80,6 +82,7 @@ async function optionText(e,raw,list){
 function answerText(e,prefix=''){
   const node=el('span',{class:'answer-text'},prefix+(e.raw_answer??(prefix?'未填':'')))
   if(e.chosen_support!=null&&e.kind==='session')node.textContent=chosen(e)
+  if(e.kind==='challenge'){node.textContent=prefix+(e.answer_given??'');return node}
   if(e.raw_answer!=null)readableAnswer(e,true).then(t=>{node.textContent=prefix+t})
   return node
 }
@@ -118,8 +121,9 @@ export function me({state,events,day,page,go,local}){
   main.append(p('這裡只記錄練習，不和別人比較。'))
   if(!local&&!navigator.onLine)main.append(msg('這裡是這台裝置上的紀錄。連線後會更新。'))
   const all=ordered(events).filter(x=>x.kind==='attempt'),recent=all.filter(x=>x.try_no===1&&dayOf(x.at_ms)>day-7)
-  if(!all.length){main.append(p('還沒有紀錄。做完第一題後，會出現在這裡。'),btn('選第一個單元','pick',()=>go('map')));return}
-  main.append(p('最近 7 天：練習 '+new Set(recent.map(dateOf)).size+' 天，做了 '+recent.length+' 題'))
+  const challenge=challengeRecords(events)
+  if(!all.length&&!challenge.length){main.append(p('還沒有紀錄。做完第一題後，會出現在這裡。'),btn('選第一個單元','pick',()=>go('map')));return}
+  if(all.length)main.append(p('最近 7 天：練習 '+new Set(recent.map(dateOf)).size+' 天，做了 '+recent.length+' 題'))
   for(const [key,name] of Object.entries(subjects)){
     const rows=[]
     for(const u of catalog.filter(u=>u.subject===key&&state.units[u.id]))for(const {id,name} of u.skills){
@@ -131,7 +135,8 @@ export function me({state,events,day,page,go,local}){
     }
     if(rows.length)main.append(title(name),table(['技能','狀態','最近練習','下一次'],rows))
   }
-  main.append(details('看做過的題目',...all.slice(-20).reverse().map(e=>{
+  main.append(...challenge)
+  if(all.length)main.append(details('看做過的題目',...all.slice(-20).reverse().map(e=>{
     const entry=details(date(dayOf(e.at_ms))+'　'+e.prompt_text.split('\n')[0],p(answerText(e,'你的答案：')),p(e.skipped?'跳過':e.correct?'✓ 答對了':'○ 還沒答對'))
     entry.addEventListener('toggle',async()=>{
       if(!entry.open)return

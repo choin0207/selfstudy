@@ -6,6 +6,7 @@ import {pickReviewSkills} from '../core/picker.js'
 import {RULES as R} from '../core/rules.js'
 import {flat} from '../core/engine.js'
 import {me,adult,downloadCsv} from './records.js'
+import {hasChallenge,challengeRoute} from './challenge.js'
 
 const SHARED='紀錄只存在這台裝置。用這台裝置的人都看得到。'
 const STOPPED='建議先停一下，看範例，或換一個單元。想繼續也可以再選一次。'
@@ -88,7 +89,7 @@ export function localFlow({go,start,resume,S,reset,blocked}){
     }
     page('pick','選單元',{back:up('pick/'+grade)})
     main.append(p(grade+' 年級 '+subjects[subject]),...units.filter(u=>u.subject===subject)
-      .map(u=>big(u.title,state.units[u.id]?'做過':'還沒做過','unit',()=>go('from/'+u.id))))
+      .map(u=>big(u.title,state.units[u.id]||ctx.events.some(e=>e.kind==='challenge'&&e.payload.challenge_unit===u.id)?'做過':'還沒做過','unit',()=>go('from/'+u.id))))
   }
 
   async function from(ctx,id){
@@ -101,6 +102,7 @@ export function localFlow({go,start,resume,S,reset,blocked}){
     main.append(big('概念',u.concept.length+' 張卡片','start-concept',()=>start('concept',u,{free:true})),
       big('生活範例','每段 '+R.PRACTICE_SEGMENT+' 題','start-practice',()=>go('level/'+id+'/practice')),
       big('綜合題','一組情境題，把方法用在同一個情境','start-mix',()=>go('level/'+id+'/mix')),
+      ...hasChallenge(id)?[big('挑戰題','2 個情境，每個 4 題。要自己找方法，可以分幾次做。','start-challenge',()=>go('challenge/'+id))]:[],
       details('單元資料',...u.skills.map(x=>p(x.name)),...u.codes.map(c=>p(c.code+' '+c.note)),u.grade_note))
   }
 
@@ -177,6 +179,7 @@ export function localFlow({go,start,resume,S,reset,blocked}){
     if(name==='from'&&unitRow(id)){await from(ctx,id);return true}
     if(name==='level'&&unitRow(id)&&(stage==='practice'||stage==='mix')){await level(ctx,id,stage);return true}
     if(name==='me'){records(ctx);return true}
+    if(name==='challenge')return challengeRoute(ctx,path.split('/').slice(1),{go,up,S})
     if(name==='records'){
       const own=person(ctx.user)
       await adult(ctx,own.id,undefined,'',{person:own,raw:ctx.events,back:up('me')});return true

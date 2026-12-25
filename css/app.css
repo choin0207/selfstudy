@@ -122,6 +122,13 @@ td{min-width:6em}
 .prompt{font-size:1.25rem}
 .frac{display:inline-grid;text-align:center;vertical-align:middle;line-height:1.35}
 .frac>*+*,.den{border-top:2px solid}
+.cells{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.cell{width:132px;max-width:100%}
+.cell .den{margin-top:4px}
+.rules{list-style:none;padding:0}
+.rules li{padding:4px 0}
+.rules .unmet{font-weight:bold}
+button:disabled{color:var(--text-2);background:var(--surface-2);border-style:dashed;cursor:default}
 .order{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;min-height:56px}
 .half:before{content:"";display:inline-block;width:.5em;height:1em;border:1px solid;border-left-width:.5em;border-radius:50%;margin-right:4px;vertical-align:middle}
 .space{width:48px}
