@@ -19,8 +19,9 @@ const SAME='這個答案試過了。',CHECK='再對照一次題目的條件。',
 const LOCKED='試過 2 個不同的答案，或看完提示後，可以看解說。',WHY='做完第 4 題，會看到為什麼會這樣。'
 // Feedback of the latest press, kept while its question stays open (a retried save redraws the page)
 let flash=null
-// The question just set aside: the set page stops at its button instead of the top
-let asideAt=null
+// The question just set aside: the set page stops at its button instead of the top. `stayed` keeps that for redraws of
+// the same visit; a set opened again starts at the top
+let asideAt=null,stayed=null
 // Moves focus and the view to what has just appeared
 function point(node){node.tabIndex=-1;node.focus({preventScroll:true});node.scrollIntoView({block:'center'})}
 const PROBLEMS={empty:'請先寫答案。',count:'請先寫答案。',not_int:'這一格要寫整數。',zero_denominator:'分母不能是 0。',
@@ -109,6 +110,9 @@ async function list({page},c,u,{go,up,S}){
 }
 function overview({page},c,set,u,{go,up,S}){
   const state=progress(S.getEvents(),c),path='challenge/'+c.unit+'/'+set.id
+  // read before page(): it tells whether this set page is already the one on screen
+  const mark=asideAt??(main.dataset.screen==='challenge-set'&&stayed?.path===path?stayed.id:null)
+  asideAt=null;stayed=mark&&{path,id:mark}
   page('challenge-set',set.title,{back:up('challenge/'+c.unit)})
   if(set.safety)main.append(msg(set.safety))
   main.append(el('p',{class:'prompt'},rich(set.question)),...lines(set.context),picture(set))
@@ -118,7 +122,7 @@ function overview({page},c,set,u,{go,up,S}){
   main.append(p(WHY),...set.items.map((item,n)=>big('第 '+(n+1)+' 題',stateText(state[item.id]),'item-'+(n+1),()=>go(path+'/'+(n+1)))))
   const last=state[set.items.at(-1).id]
   if(last.state==='solved'||last.revealed)main.append(big('為什麼會這樣','看原因和資料來源','why',()=>go(path+'/why')))
-  const left=set.items.findIndex(i=>i.id===asideAt)
+  const left=set.items.findIndex(i=>i.id===mark)
   if(left>=0){
     const button=main.querySelector('[data-action=item-'+(left+1)+']')
     button.focus({preventScroll:true});button.scrollIntoView({block:'center'})
@@ -238,7 +242,6 @@ export async function challengeRoute(ctx,[unit,setId,last],flow){
   if(!setId){await list(ctx,c,u,flow);return true}
   const set=c.sets.find(s=>s.id===setId)
   if(flash?.q!==set?.items[last-1]?.id)flash=null
-  if(last)asideAt=null
   if(!set)return false
   if(!last)overview(ctx,c,set,u,flow)
   else if(last==='why')why(ctx,c,set,flow)

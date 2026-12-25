@@ -68,9 +68,21 @@ export function invalid(input,text,...extra){
 export function select(label,items,value,change){
   return el('label',{class:'stack'},label,el('select',{change:e=>change(e.target.value)},items.map(([v,t])=>el('option',{value:v,selected:String(v)===String(value)},t))))
 }
+// Input: header cells, rows, class. Output: a box that scrolls sideways when the table is wider than it. A phone shows
+// no scrollbar, so only then a line says so and the box can be focused and scrolled with the arrow keys.
 export function table(head,rows,cls='cards'){
-  return box('scroll',el('table',{class:cls},el('thead',{},el('tr',{},head.map(t=>el('th',{scope:'col'},t)))),
-    el('tbody',{},rows.map(r=>el('tr',{},r.map((c,i)=>el(cls==='map'&&!i?'th':'td',{'data-label':head[i],scope:cls==='map'&&!i?'row':null},c)))))))
+  const grid=el('table',{class:cls},el('thead',{},el('tr',{},head.map(t=>el('th',{scope:'col'},t)))),
+    el('tbody',{},rows.map(r=>el('tr',{},r.map((c,i)=>el(cls==='map'&&!i?'th':'td',{'data-label':head[i],scope:cls==='map'&&!i?'row':null},c))))))
+  const hint=el('small',{class:'swipe',lang:'zh-Hant',hidden:true},'表格可以左右滑動'),holder=box('scroll',hint,grid)
+  // size changes cover text size, rotation and a box being opened; the next frame avoids an observer loop
+  const watch=new ResizeObserver(()=>requestAnimationFrame(()=>{
+    const wide=holder.clientWidth>0&&grid.offsetLeft+grid.offsetWidth>holder.clientWidth+1
+    hint.hidden=!wide
+    for(const [name,value] of [['tabindex','0'],['role','region'],['aria-label','表格可以左右滑動']])
+      wide?holder.setAttribute(name,value):holder.removeAttribute(name)
+  }))
+  watch.observe(holder);watch.observe(grid)
+  return holder
 }
 export function modal(full,...cs){
   const d=$('dialog');d.className=full?'full':'';d.replaceChildren(...cs);d.showModal()

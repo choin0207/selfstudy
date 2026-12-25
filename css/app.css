@@ -108,12 +108,13 @@ details details{padding:8px}
 .retry h2,.error{color:var(--retry);background:var(--retry-soft)}
 dialog{color:inherit;border:2px solid var(--line);max-width:min(480px,100%)}
 dialog.full{width:100%;height:100%;max-height:100%;max-width:none}
-.scroll{overflow:auto;padding:8px}
+.scroll{overflow:auto;padding:8px;position:relative}
+.swipe:not([hidden]){display:block;position:sticky;left:0}
 table{border-collapse:collapse;width:100%;background:var(--surface)}
 th,td{padding:12px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
 th{background:var(--surface-2)}
 td{min-width:6em}
-.plain th,.plain td{min-width:0;padding:8px}
+.plain th,.plain td{min-width:0;padding:8px 4px;overflow-wrap:normal}
 .steps li{padding:8px}
 .steps .answer{list-style:none}
 .steps li{border:2px solid transparent}
